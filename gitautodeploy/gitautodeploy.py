@@ -102,7 +102,7 @@ class GitAutoDeploy(object):
                 continue
 
             logger.info("Scanning repository: %s" % repository['url'])
-            m = re.match('[^\@]+\@([^\:\/]+)(:(\d+))?', repository['url'])
+            m = re.match(r'[^\@]+\@([^\:\/]+)(:(\d+))?', repository['url'])
 
             if m is not None:
                 host = m.group(1)
@@ -382,10 +382,18 @@ class GitAutoDeploy(object):
 
             # Setup SSL for HTTP server
             self._https_server_unwrapped_socket = self._https_server.socket
-            self._https_server.socket = ssl.wrap_socket(self._https_server.socket,
-                                                keyfile=self._config['ssl-key'],
-                                                certfile=self._config['ssl-cert'],
-                                                server_side=True)
+            if hasattr(ssl, 'SSLContext') and hasattr(ssl, 'PROTOCOL_TLS_SERVER'):
+                # ssl.wrap_socket() was removed in Python 3.12
+                ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                ssl_context.load_cert_chain(certfile=self._config['ssl-cert'],
+                                            keyfile=self._config['ssl-key'])
+                self._https_server.socket = ssl_context.wrap_socket(self._https_server.socket,
+                                                                    server_side=True)
+            else:
+                self._https_server.socket = ssl.wrap_socket(self._https_server.socket,
+                                                    keyfile=self._config['ssl-key'],
+                                                    certfile=self._config['ssl-cert'],
+                                                    server_side=True)
 
             sa = self._https_server.socket.getsockname()
             self._http_port = sa[1]

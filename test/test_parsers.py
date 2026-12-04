@@ -26,6 +26,7 @@ class WebhookTestCase(WebhookTestCaseBase):
             'web-ui-require-https': False,
             'intercept-stdout': False,
             'log-level': 'ERROR',
+            'allow-root-user': True,
             'repositories': []
         }
 
@@ -82,6 +83,8 @@ def main():
     #print result
     s = suite()
     result = unittest.TextTestRunner(verbosity=2).run(s)
+    return 0 if result.wasSuccessful() else 1
 
 if __name__ == '__main__':
-    main()
+    import sys
+    sys.exit(main())

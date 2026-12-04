@@ -9,7 +9,8 @@ class WebhookTestCaseBase(unittest.TestCase):
 
         # Use our custom importer to replace certain modules with stub modules to
         # enable testing of other parts of GAD
-        sys.meta_path.append(StubImporter())
+        if not any(isinstance(f, StubImporter) for f in sys.meta_path):
+            sys.meta_path.insert(0, StubImporter())
 
     def start_gad(self, test_config):
         import sys
@@ -44,7 +45,7 @@ class WebhookTestCaseBase(unittest.TestCase):
         self.thread.join()
 
         # Wait for all request handler threads to finish
-        main_thread = threading.currentThread()
+        main_thread = threading.current_thread()
         for current_thread in threading.enumerate():
             if current_thread == main_thread:
                 continue
@@ -56,37 +57,34 @@ class WebhookTestCaseBase(unittest.TestCase):
 
 
 class StubImporter(object):
+    """Meta path finder that replaces certain gitautodeploy modules with test stubs."""
 
     overload_modules = ['gitautodeploy.wrappers.git', 'gitautodeploy.wrappers.process']
 
-    def find_module(self, full_name, package_path):
+    @staticmethod
+    def _stub_path(full_name):
+        import os
+        repo_root = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..'))
+        return os.path.join(repo_root, 'test', 'stubs', full_name.split('.')[-1] + '.py')
 
-        # Intervene when any wrapper module is imported
+    # Python 3.4+
+    def find_spec(self, full_name, path=None, target=None):
+        if full_name not in self.overload_modules:
+            return None
+        import importlib.util
+        return importlib.util.spec_from_file_location(full_name, self._stub_path(full_name))
+
+    # Python 2 (find_module/load_module were removed in Python 3.12)
+    def find_module(self, full_name, package_path=None):
         if full_name in self.overload_modules:
-
-            # Return a loader
             return self
-
         return None
 
     def load_module(self, full_name):
-        """Load matching module from stubs package (test stub) instead of main gitautodeploy package."""
         import imp
         import sys
-        import os
-
-        repo_root = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..'))
-
-        module_name = full_name.split('.')[-1]
-        module_info = imp.find_module(module_name, [repo_root+'/test/stubs'])
-        module = imp.load_module(module_name, *module_info)
-        sys.modules[module_name] = module
-
-#        print "returning module %s" % module_name
-
-#        module.history.append('WAH')
-
-        # Return a module
+        module = imp.load_source(full_name, self._stub_path(full_name))
+        sys.modules[full_name] = module
         return module
 
 

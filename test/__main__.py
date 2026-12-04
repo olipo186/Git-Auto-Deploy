@@ -1,4 +1,5 @@
 
 if __name__ == '__main__':
+    import sys
     from test_parsers import main
-    main()
+    sys.exit(main())
