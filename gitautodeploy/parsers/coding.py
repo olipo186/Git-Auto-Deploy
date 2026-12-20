@@ -37,4 +37,9 @@ class CodingRequestParser(WebhookRequestParserBase):
         return repo_configs
 
     def verify_token(self, secret_token, request_token):
-        return secret_token == request_token
+        import hmac
+
+        try:
+            return hmac.compare_digest(secret_token, request_token)
+        except TypeError:
+            return False
