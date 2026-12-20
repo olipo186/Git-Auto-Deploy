@@ -45,4 +45,7 @@ class GitHubRequestParser(WebhookRequestParserBase):
         import hmac
 
         result = "sha1=" + hmac.new(str(token), body, hashlib.sha1).hexdigest()
-        return result == signature
+        try:
+            return hmac.compare_digest(result, signature)
+        except TypeError:
+            return False
